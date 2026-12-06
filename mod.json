@@ -1,0 +1,25 @@
+{
+  "geode": "6.1.0",
+  "gd": { "android": "2.2091" },
+  "version": "v1.0.0",
+  "id": "yourname.fllbot",
+  "name": "FLL Bot",
+  "developer": "yourname",
+  "description": "FLL Bot: tick-accurate macro recorder/player with speedhack for mobile.",
+  "settings": {
+    "correct-desync": {
+      "type": "bool",
+      "name": "Correct desync",
+      "description": "During playback, snap the player back to the recorded position/velocity each tick if it drifts.",
+      "default": true
+    },
+    "correction-threshold": {
+      "type": "float",
+      "name": "Correction threshold",
+      "description": "How far (in units) the player may drift before being corrected.",
+      "default": 0.01,
+      "min": 0.0,
+      "max": 5.0
+    }
+  }
+}
