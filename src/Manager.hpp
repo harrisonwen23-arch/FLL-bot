@@ -39,10 +39,10 @@ public:
     void resetSpeed() { CCDirector::get()->getScheduler()->setTimeScale(1.f); }
 
     void refreshIcon() {
-        auto pl = PlayLayer::get();
-        if (!pl) return;
-        if (auto n = static_cast<CCSprite*>(pl->getChildByIDRecursive("macro-icon"_spr)))
-            n->setOpacity(mode == Mode::Idle ? 90 : 255);
+        auto scene = CCDirector::get()->getRunningScene();
+        if (!scene) return;
+        if (auto n = static_cast<CCSprite*>(scene->getChildByIDRecursive("macro-icon"_spr)))
+            n->setOpacity(mode == Mode::Idle ? 120 : 255);
     }
 
     void setMode(Mode m) {

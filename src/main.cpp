@@ -1,9 +1,11 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
+#include <Geode/modify/PauseLayer.hpp>
 #include <cmath>
 #include "Manager.hpp"
 #include "Panel.hpp"
+#include "LogoData.hpp"
 
 using namespace geode::prelude;
 
@@ -65,6 +67,44 @@ class $modify(TMBase, GJBaseGameLayer) {
     }
 };
 
+static CCSprite* makeLogo() {
+    auto cache = CCTextureCache::get();
+    CCTexture2D* tex = cache->textureForKey("fllbot-logo");
+    if (!tex) {
+        auto img = new CCImage();
+        if (!img->initWithImageData((void*)LOGO_PNG, LOGO_PNG_LEN, CCImage::kFmtPng, 0, 0, 8)) {
+            img->release();
+            return nullptr;
+        }
+        tex = cache->addUIImage(img, "fllbot-logo");
+        img->release();
+    }
+    return tex ? CCSprite::createWithTexture(tex) : nullptr;
+}
+
+class $modify(TMPause, PauseLayer) {
+    void customSetup() {
+        PauseLayer::customSetup();
+        auto menu = typeinfo_cast<CCMenu*>(this->getChildByID("right-button-menu"));
+        if (!menu) return;
+        auto spr = makeLogo();
+        if (!spr) spr = CCSprite::createWithSpriteFrameName("GJ_optionsBtn02_001.png");
+        if (!spr) return;
+        spr->setScale(40.f / spr->getContentWidth());
+        spr->setID("macro-icon"_spr);
+        spr->setOpacity(Manager::get().mode == Mode::Idle ? 120 : 255);
+        auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(TMPause::onMacro));
+        btn->setID("fllbot-button"_spr);
+        menu->addChild(btn);
+        menu->updateLayout();
+    }
+
+    void onMacro(CCObject*) {
+        if (auto scene = CCDirector::get()->getRunningScene())
+            scene->addChild(MacroPanel::create(), 10000);
+    }
+};
+
 class $modify(TMPlay, PlayLayer) {
     void setupHasCompleted() {
         PlayLayer::setupHasCompleted();
@@ -82,24 +122,6 @@ class $modify(TMPlay, PlayLayer) {
         m.onReset(false);
         m.applySpeed();
 
-        // floating logo button (bottom right)
-        auto win = CCDirector::get()->getWinSize();
-        auto menu = CCMenu::create();
-        menu->setPosition(0, 0);
-        auto spr = CCSprite::create("fll-logo.png"_spr);
-        if (!spr) spr = CCSprite::createWithSpriteFrameName("GJ_optionsBtn02_001.png");
-        spr->setScale(38.f / spr->getContentWidth());
-        spr->setID("macro-icon"_spr);
-        spr->setOpacity(m.mode == Mode::Idle ? 90 : 255);
-        auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(TMPlay::onMacro));
-        btn->setPosition(win.width - 32, 32);
-        menu->addChild(btn);
-        m_uiLayer->addChild(menu, 100);
-    }
-
-    void onMacro(CCObject*) {
-        this->pauseGame(false);
-        CCDirector::get()->getRunningScene()->addChild(MacroPanel::create(), 10000);
     }
 
     void resetLevel() {
