@@ -2,58 +2,47 @@
 #include "Manager.hpp"
 #include <cmath>
 
-class MacroPanel : public CCLayerColor {
+class MacroPanel : public geode::Popup {
     CCLabelBMFont* m_status = nullptr;
     CCLabelBMFont* m_speedLabel = nullptr;
-    CCMenu* m_menu = nullptr;
+    CCLayerColor* m_track = nullptr;
     CCLayerColor* m_fill = nullptr;
     CCLayerColor* m_thumb = nullptr;
     bool m_changed = false;
     bool m_dragging = false;
 
-    float m_barL = 0.f, m_barY = 0.f;
     static constexpr float BAR_W = 220.f;
     static constexpr int STEPS = 199; // 0.05 .. 10.00 in 0.05 steps
+
+    // position for node `n` that sits (dx,dy) from the centre of the panel background
+    CCPoint at(CCNode* n, float dx, float dy) {
+        auto cw = m_bgSprite->getParent()->convertToWorldSpace(m_bgSprite->getPosition());
+        return n->convertToNodeSpace(cw + ccp(dx, dy));
+    }
 
 public:
     static MacroPanel* create() {
         auto r = new MacroPanel();
-        if (r && r->init()) { r->autorelease(); return r; }
-        CC_SAFE_DELETE(r);
+        if (r->init()) { r->autorelease(); return r; }
+        delete r;
         return nullptr;
     }
 
-    bool init() override {
-        if (!CCLayerColor::initWithColor(ccc4(0, 0, 0, 150))) return false;
-        setTouchEnabled(true);
-        auto win = CCDirector::get()->getWinSize();
-        auto c = ccp(win.width / 2, win.height / 2);
-
-        auto bg = cocos2d::extension::CCScale9Sprite::create("GJ_square01.png");
-        bg->setContentSize({330, 250});
-        bg->setPosition(c);
-        addChild(bg);
-
-        auto title = CCLabelBMFont::create("FLL Bot", "goldFont.fnt");
-        title->setScale(.8f);
-        title->setPosition(c + ccp(0, 100));
-        addChild(title);
+    bool init() {
+        if (!Popup::init(330.f, 250.f)) return false;
+        this->setTitle("FLL Bot");
 
         m_status = CCLabelBMFont::create("", "chatFont.fnt");
         m_status->setScale(.7f);
-        m_status->setPosition(c + ccp(0, 72));
-        addChild(m_status);
-
-        m_menu = CCMenu::create();
-        m_menu->setPosition(c);
-        addChild(m_menu);
+        m_status->setPosition(at(m_mainLayer, 0, 72));
+        m_mainLayer->addChild(m_status);
 
         auto mk = [&](char const* t, SEL_MenuHandler h, float x, float y) {
             auto s = ButtonSprite::create(t);
             s->setScale(.75f);
             auto i = CCMenuItemSpriteExtra::create(s, this, h);
-            i->setPosition(x, y);
-            m_menu->addChild(i);
+            i->setPosition(at(m_buttonMenu, x, y));
+            m_buttonMenu->addChild(i);
         };
         mk("Idle",   menu_selector(MacroPanel::onIdle),   -100, 38);
         mk("Record", menu_selector(MacroPanel::onRecord),    0, 38);
@@ -63,55 +52,55 @@ public:
 
         m_speedLabel = CCLabelBMFont::create("", "bigFont.fnt");
         m_speedLabel->setScale(.6f);
-        m_speedLabel->setPosition(c + ccp(0, 2));
-        addChild(m_speedLabel);
+        m_speedLabel->setPosition(at(m_mainLayer, 0, 2));
+        m_mainLayer->addChild(m_speedLabel);
 
         // custom slider bar
-        m_barL = c.x - BAR_W / 2;
-        m_barY = c.y - 30;
-        auto track = CCLayerColor::create(ccc4(0, 0, 0, 200), BAR_W, 8);
-        track->setPosition(m_barL, m_barY - 4);
-        addChild(track);
+        m_track = CCLayerColor::create(ccc4(0, 0, 0, 200), BAR_W, 8);
+        m_track->setPosition(at(m_mainLayer, -BAR_W / 2, -34));
+        m_mainLayer->addChild(m_track);
         m_fill = CCLayerColor::create(ccc4(120, 190, 255, 255), 1, 8);
-        m_fill->setPosition(m_barL, m_barY - 4);
-        addChild(m_fill);
+        m_fill->setPosition(m_track->getPosition());
+        m_mainLayer->addChild(m_fill);
         m_thumb = CCLayerColor::create(ccc4(255, 255, 255, 255), 14, 24);
-        addChild(m_thumb);
+        m_mainLayer->addChild(m_thumb);
 
         auto hint = CCLabelBMFont::create("Switching mode restarts the attempt", "chatFont.fnt");
         hint->setScale(.5f);
-        hint->setPosition(c + ccp(0, -112));
-        addChild(hint);
+        hint->setPosition(at(m_mainLayer, 0, -112));
+        m_mainLayer->addChild(hint);
 
         refresh();
         return true;
     }
 
-    void onEnter() override {
-        CCLayerColor::onEnter();
-        m_menu->setHandlerPriority(-702); // buttons first, then our slider/swallow layer (-700)
+    // ---- slider touches (world space, so the pop-in animation doesn't matter) ----
+    float barLeftX() { return m_track->getParent()->convertToWorldSpace(m_track->getPosition()).x; }
+    float barRightX() {
+        auto p = m_track->getPosition();
+        return m_track->getParent()->convertToWorldSpace(ccp(p.x + BAR_W, p.y)).x;
     }
-
-    void registerWithTouchDispatcher() override {
-        CCTouchDispatcher::get()->addTargetedDelegate(this, -700, true);
-    }
+    float barY() { return m_track->getParent()->convertToWorldSpace(m_track->getPosition()).y + 4; }
 
     bool ccTouchBegan(CCTouch* t, CCEvent*) override {
-        auto p = convertToNodeSpace(t->getLocation());
-        if (p.x > m_barL - 20 && p.x < m_barL + BAR_W + 20 && std::fabs(p.y - m_barY) < 30) {
+        auto p = t->getLocation();
+        float l = barLeftX(), r = barRightX();
+        if (p.x > l - 20 && p.x < r + 20 && std::fabs(p.y - barY()) < 30) {
             m_dragging = true;
-            setFromX(p.x);
+            setFromWorldX(p.x);
         }
         return true; // swallow everything else
     }
     void ccTouchMoved(CCTouch* t, CCEvent*) override {
-        if (m_dragging) setFromX(convertToNodeSpace(t->getLocation()).x);
+        if (m_dragging) setFromWorldX(t->getLocation().x);
     }
     void ccTouchEnded(CCTouch*, CCEvent*) override { m_dragging = false; }
     void ccTouchCancelled(CCTouch*, CCEvent*) override { m_dragging = false; }
 
-    void setFromX(float x) {
-        float v = std::clamp((x - m_barL) / BAR_W, 0.f, 1.f);
+    void setFromWorldX(float x) {
+        float l = barLeftX(), r = barRightX();
+        if (r <= l) return;
+        float v = std::clamp((x - l) / (r - l), 0.f, 1.f);
         int n = (int)std::round(v * STEPS);
         Manager::get().speed = std::round((0.05f + n * 0.05f) * 100.f) / 100.f;
         Manager::get().applySpeed();
@@ -126,7 +115,8 @@ public:
         m_speedLabel->setString(fmt::format("Speed: {:.2f}x", m.speed).c_str());
         float v = std::clamp((m.speed - 0.05f) / 9.95f, 0.f, 1.f);
         m_fill->setContentSize(CCSize(std::max(1.f, v * BAR_W), 8.f));
-        m_thumb->setPosition(m_barL + v * BAR_W - 7, m_barY - 12);
+        auto tp = m_track->getPosition();
+        m_thumb->setPosition(ccp(tp.x + v * BAR_W - 7, tp.y - 8));
     }
 
     void setMode(Mode md) {
@@ -148,9 +138,9 @@ public:
         refresh();
     }
 
-    void onClose(CCObject*) {
+    void onClose(CCObject* sender) override {
         bool changed = m_changed;
-        removeFromParent();
+        Popup::onClose(sender);
         if (changed) {
             if (auto pl = PlayLayer::get()) {
                 pl->resetLevelFromStart();

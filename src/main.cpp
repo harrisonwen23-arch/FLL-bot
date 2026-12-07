@@ -109,8 +109,7 @@ class $modify(TMPause, PauseLayer) {
     }
 
     void onMacro(CCObject*) {
-        if (auto scene = CCDirector::get()->getRunningScene())
-            scene->addChild(MacroPanel::create(), 10000);
+        if (auto p = MacroPanel::create()) p->show();
     }
 };
 
