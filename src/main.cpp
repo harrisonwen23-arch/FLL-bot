@@ -85,18 +85,27 @@ static CCSprite* makeLogo() {
 class $modify(TMPause, PauseLayer) {
     void customSetup() {
         PauseLayer::customSetup();
-        auto menu = typeinfo_cast<CCMenu*>(this->getChildByID("right-button-menu"));
-        if (!menu) return;
         auto spr = makeLogo();
         if (!spr) spr = CCSprite::createWithSpriteFrameName("GJ_optionsBtn02_001.png");
         if (!spr) return;
-        spr->setScale(40.f / spr->getContentWidth());
+        spr->setScale(44.f / spr->getContentWidth());
         spr->setID("macro-icon"_spr);
         spr->setOpacity(Manager::get().mode == Mode::Idle ? 120 : 255);
+
+        auto win = CCDirector::get()->getWinSize();
+        auto menu = CCMenu::create();
+        menu->setPosition(0, 0);
+        menu->setID("fllbot-menu"_spr);
         auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(TMPause::onMacro));
-        btn->setID("fllbot-button"_spr);
+        btn->setPosition(win.width - 40, 40);
         menu->addChild(btn);
-        menu->updateLayout();
+        this->addChild(menu, 100);
+
+        // give the menu touch priority above the pause layer once it is running
+        Ref<CCMenu> ref = menu;
+        Loader::get()->queueInMainThread([ref] {
+            if (ref->isRunning()) ref->setHandlerPriority(-504);
+        });
     }
 
     void onMacro(CCObject*) {
